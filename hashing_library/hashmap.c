@@ -16,6 +16,7 @@
 #define MAX_STATE_SHOW 256
 #define LINE_W 12
 
+
 enum hashType {EMPTY_TYPE, OCCUPIED_TYPE, DEL_TYPE};
 
 struct hashEntry {
