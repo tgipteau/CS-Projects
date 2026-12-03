@@ -1,0 +1,34 @@
+[
+  {
+    "file": "manip.c",
+    "arguments": [
+      "/usr/bin/gcc",
+      "-c",
+      "manip.c",
+      "-o",
+      "manip.o",
+      "-Wall",
+      "-Wextra",
+      "-Wpedantic",
+      "-fsanitize=address,undefined,"
+    ],
+    "directory": "/home/thibautgipteau/Developpement/C/CS Projects/hashing_library",
+    "output": "manip.o"
+  },
+  {
+    "file": "hashmap.c",
+    "arguments": [
+      "/usr/bin/gcc",
+      "-c",
+      "hashmap.c",
+      "-o",
+      "hashmap.o",
+      "-Wall",
+      "-Wextra",
+      "-Wpedantic",
+      "-fsanitize=address,undefined,"
+    ],
+    "directory": "/home/thibautgipteau/Developpement/C/CS Projects/hashing_library",
+    "output": "hashmap.o"
+  }
+]
