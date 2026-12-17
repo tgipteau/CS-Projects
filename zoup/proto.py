@@ -1,4 +1,4 @@
-source = "abccksdjkhermlkssdfkj"
+source = "abbababbaababababaabababbababaaaabababababbbaaabababab"
 
 
 def multi_idx(buffer, target):
@@ -80,7 +80,10 @@ while cursor < source_len:
 
         encode.offset = len(search_buffer) - pattern_idx
         encode.len = pattern_len
-        encode.next_bit = source[cursor + pattern_len]
+        if cursor < source_len - pattern_len:
+            encode.next_bit = source[cursor + pattern_len]
+        else:
+            encode.next_bit = 0
 
     print(encode)
     print("\n")
@@ -89,3 +92,8 @@ while cursor < source_len:
 
     search_buffer += source[cursor : cursor + max(1, encode.len)]
     cursor += max(1, encode.len)
+
+# end encode while
+
+print(f"{len(encoded_arr)=}")
+print(f"{len(source)=}")
