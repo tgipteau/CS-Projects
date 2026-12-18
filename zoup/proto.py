@@ -1,5 +1,6 @@
 import random
 import sys
+import datetime
 
 from tqdm import tqdm
 
@@ -7,15 +8,15 @@ WINDOW_SZ = 4096
 MAX_MATCH_LEN = WINDOW_SZ
 
 
-def multi_idx(search_window, source, target_bit):
-    # get all indexes of matching bits
+def multi_idx(search_window, source, target_byte):
+    # get all indexes of matching bytes
     indexes = []
     search_from = search_window.start_idx
 
     while True:
         try:
             idx = source.index(
-                target_bit, search_from, search_window.start_idx + search_window.size
+                target_byte, search_from, search_window.start_idx + search_window.size
             )
         except ValueError:
             return indexes
@@ -38,10 +39,10 @@ class Triplet:
     def __init__(self):
         self.offset = 0
         self.len = 0
-        self.next_bit = 0
+        self.next_byte = 0
 
     def __repr__(self):
-        return f"C<{self.offset}, {self.len}, {self.next_bit}>"
+        return f"C<{self.offset}, {self.len}, {self.next_byte}>"
 
 
 class SearchWindow:
@@ -64,18 +65,19 @@ def encode(source):
 
     encoded_arr = []  # Class::triplet
 
+    start_time = datetime.datetime.now()
     while cursor < len(source):
         encode = Triplet()
 
-        target_bit = source[cursor]
+        target_byte = source[cursor]
 
-        # get matches for current target bit
-        matches_idx = multi_idx(search_window, source, target_bit)
+        # get matches for current target byte
+        matches_idx = multi_idx(search_window, source, target_byte)
 
         if len(matches_idx) == 0 or cursor + 1 == len(source):
             encode.offset = 0
             encode.len = 0
-            encode.next_bit = target_bit
+            encode.next_byte = target_byte
 
         else:
             # extend matches
@@ -92,7 +94,7 @@ def encode(source):
 
             encode.offset = cursor - pattern_idx
             encode.len = pattern_len
-            encode.next_bit = source[cursor + pattern_len]
+            encode.next_byte = source[cursor + pattern_len]
 
         encoded_arr.append(encode)
 
@@ -100,6 +102,8 @@ def encode(source):
         search_window.step(cursor)
 
     # end encode while
+    run_time = datetime.datetime.now() - start_time
+    print(f"encode run_time in seconds : {run_time.total_seconds()}")
 
     return encoded_arr
 
@@ -109,14 +113,14 @@ def decode(encoded_arr):
     decoded_arr = []
     for triplet in encoded_arr:
         if triplet.offset == 0 and triplet.len == 0:
-            decoded_arr.append(triplet.next_bit)
+            decoded_arr.append(triplet.next_byte)
 
         else:
             len_to_add = triplet.len
             while len_to_add > 0:
                 decoded_arr.append(decoded_arr[-triplet.offset])
                 len_to_add -= 1
-            decoded_arr.append(triplet.next_bit)
+            decoded_arr.append(triplet.next_byte)
 
     return bytes(decoded_arr)
 
@@ -149,14 +153,14 @@ if __name__ == "__main__":
     encoded_arr = encode(source)
     decoded_arr = decode(encoded_arr)
 
-    # offset (4 bits) + len (4 bits) + next symbol (1 byte = 8 bits)
-    TRIPLET_BITS = 4 + 4 + 8
-    source_bits = len(source) * 8
-    encoded_bits = len(encoded_arr) * TRIPLET_BITS
+    # offset (4 bytes) + len (4 bytes) + next symbol (1 byte = 8 bytes)
+    triplet_size = 12 + 12 + 8
+    source_bytes = len(source) * 8
+    encoded_bytes = len(encoded_arr) * triplet_size
 
-    print(f"{source_bits = }")
-    print(f"{encoded_bits = }")
-    print(f"ratio = {encoded_bits / source_bits:.3f}")
+    print(f"{source_bytes = }")
+    print(f"{encoded_bytes = }")
+    print(f"ratio = {encoded_bytes / source_bytes:.3f}")
 
     if decoded_arr == source:
         print("No loss / OK.")
