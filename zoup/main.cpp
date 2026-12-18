@@ -6,12 +6,10 @@
 constexpr int SW_SIZE = 4096;
 constexpr int MAX_MATCH_SIZE = SW_SIZE;
 
-class Triplet {
-  public:
+struct Triplet {
     int offset;
     int len;
     int next_byte;
-    void print_triplet() { printf("C<%d, %d, %d>\n", offset, len, next_byte); }
 };
 
 class LZ77 {
@@ -19,20 +17,15 @@ class LZ77 {
     std::vector<std::uint8_t> source;
     std::vector<Triplet> encoding_triplets;
     std::vector<std::uint8_t> decoded_array;
-    int sw_idx;
-    int size;
-    std::size_t cursor;
-    LZ77(std::vector<std::uint8_t> src) {
-        sw_idx = 0;
-        size = 0;
-        cursor = 0;
-        source = src;
-    }
+    int sw_idx = 0;
+    int size = 0;
+    std::size_t cursor = 0;
+    LZ77(std::vector<std::uint8_t> src) : source(std::move(src)) {}
 
     // step according to last encoding
     void step(int x) {
         cursor += x;
-        sw_idx += std::max(0, (int)cursor - SW_SIZE);
+        sw_idx = std::max(0, (int)cursor - SW_SIZE);
         size = cursor - sw_idx;
     }
 
@@ -51,7 +44,8 @@ class LZ77 {
     std::size_t get_match_len(int match_idx) {
 
         std::size_t match_len = 0;
-        for (; cursor + match_len < source.size() && match_len < MAX_MATCH_SIZE;
+        for (; cursor + match_len < source.size() - 1 &&
+               match_len < MAX_MATCH_SIZE;
              ++match_len) {
 
             if (source[match_idx + match_len] != source[cursor + match_len]) {
@@ -65,8 +59,8 @@ class LZ77 {
     int encode() {
 
         while (cursor < source.size()) {
-            Triplet triplet;
             std::uint8_t target_byte = source[cursor];
+            Triplet triplet{0, 0, target_byte};
 
             std::vector<int> matches_idx = multi_idx(target_byte);
 
@@ -83,7 +77,7 @@ class LZ77 {
                 std::size_t pattern_len = 0;
                 int pattern_idx = 0;
 
-                for (int i = matches_len.size(); i > 0; --i) {
+                for (int i = matches_len.size() - 1; i >= 0; --i) {
                     if (matches_len[i] > pattern_len) {
                         pattern_len = matches_len[i];
                         pattern_idx = matches_idx[i];
