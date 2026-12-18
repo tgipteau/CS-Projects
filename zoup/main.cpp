@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <vector>
@@ -20,7 +21,7 @@ class LZ77 {
     std::vector<std::uint8_t> decoded_array;
     int sw_idx;
     int size;
-    int cursor;
+    std::size_t cursor;
     LZ77(std::vector<std::uint8_t> src) {
         sw_idx = 0;
         size = 0;
@@ -31,7 +32,7 @@ class LZ77 {
     // step according to last encoding
     void step(int x) {
         cursor += x;
-        sw_idx += std::max(0, cursor);
+        sw_idx += std::max(0, (int)cursor - SW_SIZE);
         size = cursor - sw_idx;
     }
 
@@ -47,10 +48,10 @@ class LZ77 {
         return indexes;
     }
 
-    int get_match_len(int match_idx) {
+    std::size_t get_match_len(int match_idx) {
 
-        for (int match_len = 0;
-             cursor + match_len < source.size() && match_len < MAX_MATCH_SIZE;
+        std::size_t match_len = 0;
+        for (; cursor + match_len < source.size() && match_len < MAX_MATCH_SIZE;
              ++match_len) {
 
             if (source[match_idx + match_len] != source[cursor + match_len]) {
@@ -58,7 +59,7 @@ class LZ77 {
             }
         }
 
-        return MAX_MATCH_SIZE;
+        return match_len;
     }
 
     int encode() {
@@ -74,15 +75,15 @@ class LZ77 {
                 triplet.len = 0;
                 triplet.next_byte = target_byte;
             } else {
-                std::vector<int> matches_len;
+                std::vector<std::size_t> matches_len;
                 for (auto match_idx : matches_idx) {
                     matches_len.push_back(get_match_len(match_idx));
                 }
 
-                int pattern_len = 0;
+                std::size_t pattern_len = 0;
                 int pattern_idx = 0;
 
-                for (auto i : matches_idx) {
+                for (int i = matches_len.size(); i > 0; --i) {
                     if (matches_len[i] > pattern_len) {
                         pattern_len = matches_len[i];
                         pattern_idx = matches_idx[i];
@@ -92,11 +93,9 @@ class LZ77 {
                 triplet.offset = cursor - pattern_idx;
                 triplet.len = pattern_len;
                 triplet.next_byte = source[cursor + pattern_len];
-
-                encoding_triplets.push_back(triplet);
-
-                step(pattern_len + 1);
             }
+            encoding_triplets.push_back(triplet);
+            step(triplet.len + 1);
         }
 
         return 0;
@@ -111,7 +110,7 @@ class LZ77 {
                 int tmp_len = triplet.len;
                 while (tmp_len > 0) {
                     decoded_array.push_back(
-                        decoded_array[decoded_array.end() - triplet.offset]);
+                        decoded_array[decoded_array.size() - triplet.offset]);
                     --tmp_len;
                 }
                 decoded_array.push_back(triplet.next_byte);
@@ -123,6 +122,8 @@ class LZ77 {
 
 int main(int argc, char *argv[]) {
     // Get source from file
+    //
+    printf("zoup\n");
 
     return 0;
 }
