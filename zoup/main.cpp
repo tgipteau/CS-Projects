@@ -1,10 +1,5 @@
-
-#include <algorithm>
 #include <cstdint>
 #include <cstdio>
-#include <exception>
-#include <iostream>
-#include <string>
 #include <vector>
 
 constexpr int SW_SIZE = 4096;
@@ -21,6 +16,8 @@ class Triplet {
 class LZ77 {
   public:
     std::vector<std::uint8_t> source;
+    std::vector<Triplet> encoding_triplets;
+    std::vector<std::uint8_t> decoded_array;
     int sw_idx;
     int size;
     int cursor;
@@ -30,64 +27,102 @@ class LZ77 {
         cursor = 0;
         source = src;
     }
-    void step() {
+
+    // step according to last encoding
+    void step(int x) {
+        cursor += x;
         sw_idx += std::max(0, cursor);
         size = cursor - sw_idx;
     }
-};
 
-std::vector<int> multi_idx(LZ77 lz, std::uint8_t target_byte) {
-    std::vector<int> indexes;
+    // return indexes of matching target bytes
+    std::vector<int> multi_idx(std::uint8_t target_byte) {
+        std::vector<int> indexes;
 
-    for (int i = lz.sw_idx; i < lz.sw_idx + lz.size; ++i) {
-        if (target_byte == lz.source[i]) {
-            indexes.push_back(i);
-        }
-    }
-    return indexes;
-}
-
-int get_match_len(LZ77 lz, int match_idx) {
-    int match_len = 0;
-    for (int match_len = 0;
-         lz.cursor + match_len < lz.source.size() && match_len < MAX_MATCH_SIZE;
-         ++match_len) {
-
-        if (lz.source[match_idx + match_len] !=
-            lz.source[lz.cursor + match_len]) {
-            return match_len;
-        }
-    }
-
-    return -1;
-}
-
-std::vector<std::uint8_t> encode(LZ77 lz) {
-
-    std::vector<std::uint8_t> encoded_array;
-    while (lz.cursor < lz.source.size()) {
-        Triplet triplet;
-        std::uint8_t target_byte = lz.source[lz.cursor];
-
-        std::vector<int> matches_idx = multi_idx(lz, target_byte);
-
-        if (matches_idx.size() == 0 || lz.cursor + 1 == lz.source.size()) {
-            triplet.offset = 0;
-            triplet.len = 0;
-            triplet.next_byte = target_byte;
-        } else {
-            std::vector<int> matches_len;
-            for (auto match_idx : matches_idx) {
-                matches_len.push_back(get_match_len(lz, int match_idx));
+        for (int i = sw_idx; i < sw_idx + size; ++i) {
+            if (target_byte == source[i]) {
+                indexes.push_back(i);
             }
         }
+        return indexes;
     }
-}
 
-int int main(int argc, char *argv[]) {
+    int get_match_len(int match_idx) {
+
+        for (int match_len = 0;
+             cursor + match_len < source.size() && match_len < MAX_MATCH_SIZE;
+             ++match_len) {
+
+            if (source[match_idx + match_len] != source[cursor + match_len]) {
+                return match_len;
+            }
+        }
+
+        return MAX_MATCH_SIZE;
+    }
+
+    int encode() {
+
+        while (cursor < source.size()) {
+            Triplet triplet;
+            std::uint8_t target_byte = source[cursor];
+
+            std::vector<int> matches_idx = multi_idx(target_byte);
+
+            if (matches_idx.size() == 0 || cursor + 1 == source.size()) {
+                triplet.offset = 0;
+                triplet.len = 0;
+                triplet.next_byte = target_byte;
+            } else {
+                std::vector<int> matches_len;
+                for (auto match_idx : matches_idx) {
+                    matches_len.push_back(get_match_len(match_idx));
+                }
+
+                int pattern_len = 0;
+                int pattern_idx = 0;
+
+                for (auto i : matches_idx) {
+                    if (matches_len[i] > pattern_len) {
+                        pattern_len = matches_len[i];
+                        pattern_idx = matches_idx[i];
+                    }
+                }
+
+                triplet.offset = cursor - pattern_idx;
+                triplet.len = pattern_len;
+                triplet.next_byte = source[cursor + pattern_len];
+
+                encoding_triplets.push_back(triplet);
+
+                step(pattern_len + 1);
+            }
+        }
+
+        return 0;
+    }
+
+    int decode() {
+
+        for (auto triplet : encoding_triplets) {
+            if (triplet.offset == 0 && triplet.len == 0) {
+                decoded_array.push_back(triplet.next_byte);
+            } else {
+                int tmp_len = triplet.len;
+                while (tmp_len > 0) {
+                    decoded_array.push_back(
+                        decoded_array[decoded_array.end() - triplet.offset]);
+                    --tmp_len;
+                }
+                decoded_array.push_back(triplet.next_byte);
+            }
+        }
+        return 0;
+    }
+};
+
+int main(int argc, char *argv[]) {
     // Get source from file
-
-    LZ77 lz(std::vector<std::uint8_t>);
 
     return 0;
 }
