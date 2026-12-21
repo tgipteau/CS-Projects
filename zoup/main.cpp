@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -149,6 +150,7 @@ int main(int argc, char *argv[]) {
     }
 
     printf("Success\n");
-
+    printf("Source: %d\n Encoded: %d\n", static_cast<int>(lz.source.size()),
+           static_cast<int>(lz.encoding_triplets.size() * sizeof(Triplet)));
     return 0;
 }
