@@ -153,15 +153,6 @@ if __name__ == "__main__":
     encoded_arr = encode(source)
     decoded_arr = decode(encoded_arr)
 
-    # offset (4 bytes) + len (4 bytes) + next symbol (1 byte = 8 bytes)
-    triplet_size = 12 + 12 + 8
-    source_bytes = len(source) * 8
-    encoded_bytes = len(encoded_arr) * triplet_size
-
-    print(f"{source_bytes = }")
-    print(f"{encoded_bytes = }")
-    print(f"ratio = {encoded_bytes / source_bytes:.3f}")
-
     if decoded_arr == source:
         print("No loss / OK.")
     else:

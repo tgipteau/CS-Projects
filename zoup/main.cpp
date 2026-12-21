@@ -13,6 +13,14 @@
 constexpr int SW_SIZE = 4096;
 constexpr int MAX_MATCH_SIZE = SW_SIZE;
 
+// nombre de bits pour stocker une valeur dans [0, max]
+constexpr std::size_t bits_for(unsigned max) {
+    std::size_t n = 0;
+    for (; max > 0; max >>= 1)
+        ++n;
+    return n;
+}
+
 struct Triplet {
     int offset;
     int len;
@@ -149,8 +157,6 @@ int main(int argc, char *argv[]) {
         return (1);
     }
 
-    printf("Success\n");
-    printf("Source: %d\n Encoded: %d\n", static_cast<int>(lz.source.size()),
-           static_cast<int>(lz.encoding_triplets.size() * sizeof(Triplet)));
+    printf("Clean encode to decode.\n");
     return 0;
 }
