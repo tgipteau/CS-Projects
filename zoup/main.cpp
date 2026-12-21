@@ -1,6 +1,12 @@
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <ios>
+#include <string>
+#include <utility>
 #include <vector>
 
 constexpr int SW_SIZE = 4096;
@@ -117,7 +123,32 @@ class LZ77 {
 int main(int argc, char *argv[]) {
     // Get source from file
     //
-    printf("zoup\n");
+    if (argc < 2) {
+        fprintf(stderr, "usage: %s <fichier>\n", argv[0]);
+        return 1;
+    }
+    std::string path = argv[1];
+
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        fprintf(stderr, "impossible d'ouvrir %s\n", path.c_str());
+        return 1;
+    }
+
+    std::vector<std::uint8_t> source_bytes(std::filesystem::file_size(path));
+    file.read(reinterpret_cast<char *>(source_bytes.data()),
+              source_bytes.size());
+
+    LZ77 lz(std::move(source_bytes));
+    lz.encode();
+    lz.decode();
+
+    if (lz.source != lz.decoded_array) {
+        printf("error\n");
+        return (1);
+    }
+
+    printf("Success\n");
 
     return 0;
 }
