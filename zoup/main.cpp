@@ -5,7 +5,6 @@
 #include <filesystem>
 #include <fstream>
 #include <ios>
-#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,19 +12,28 @@
 constexpr int SW_SIZE = 4096;
 constexpr int MAX_MATCH_SIZE = SW_SIZE;
 
-// nombre de bits pour stocker une valeur dans [0, max]
-constexpr std::size_t bits_for(unsigned max) {
-    std::size_t n = 0;
-    for (; max > 0; max >>= 1)
-        ++n;
-    return n;
-}
-
-struct Triplet {
+class Triplet {
+  public:
     int offset;
     int len;
     int next_byte;
+
+    std::uint32_t pack() {
+        std::uint32_t p = (static_cast<std::uint32_t>(offset) << 20) |
+                          (static_cast<std::uint32_t>(len) << 8) |
+                          (static_cast<std::uint32_t>(next_byte));
+        return p;
+    }
 };
+
+Triplet unpack(std::uint32_t *p) {
+    Triplet t;
+    t.offset = static_cast<int>((*p & 0xfff00000) >> 20);
+    t.len = static_cast<int>((*p & 0x000fff00) >> 8);
+    t.next_byte = static_cast<int>(*p & 0x000000ff);
+
+    return t;
+}
 
 class LZ77 {
   public:
@@ -130,33 +138,44 @@ class LZ77 {
 };
 
 int main(int argc, char *argv[]) {
+
+    Triplet t{5, 3, 0x61};
+    std::uint32_t v = t.pack();
+    printf("%08X\n", v);
+
+    Triplet t2;
+    t2 = unpack(&v);
+    printf("unpacked: %d, %d, 0x%x", t2.offset, t2.len, t2.next_byte);
     // Get source from file
     //
-    if (argc < 2) {
-        fprintf(stderr, "usage: %s <fichier>\n", argv[0]);
-        return 1;
-    }
-    std::string path = argv[1];
+    // if (argc < 2) {
+    //     fprintf(stderr, "usage: %s <fichier>\n", argv[0]);
+    //     return 1;
+    // }
+    // std::string path = argv[1];
+    //
+    // std::ifstream file(path, std::ios::binary);
+    // if (!file) {
+    //     fprintf(stderr, "impossible d'ouvrir %s\n", path.c_str());
+    //     return 1;
+    // }
+    //
+    // std::vector<std::uint8_t> source_bytes(std::filesystem::file_size(path));
+    // file.read(reinterpret_cast<char *>(source_bytes.data()),
+    //           source_bytes.size());
 
-    std::ifstream file(path, std::ios::binary);
-    if (!file) {
-        fprintf(stderr, "impossible d'ouvrir %s\n", path.c_str());
-        return 1;
-    }
+    // LZ77 lz(std::move(source_bytes));
+    // lz.encode();
+    // lz.decode();
+    //
+    // if (lz.source != lz.decoded_array) {
+    //     printf("error\n");
+    //     return (1);
+    // }
+    //
+    // printf("Clean encode to decode.\n");
+    //
+    //
 
-    std::vector<std::uint8_t> source_bytes(std::filesystem::file_size(path));
-    file.read(reinterpret_cast<char *>(source_bytes.data()),
-              source_bytes.size());
-
-    LZ77 lz(std::move(source_bytes));
-    lz.encode();
-    lz.decode();
-
-    if (lz.source != lz.decoded_array) {
-        printf("error\n");
-        return (1);
-    }
-
-    printf("Clean encode to decode.\n");
     return 0;
 }
