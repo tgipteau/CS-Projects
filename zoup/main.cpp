@@ -3,9 +3,12 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <ios>
+#include <iterator>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -141,8 +144,7 @@ class LZ77 {
 std::vector<std::uint8_t> read_file(const std::string &path) {
     std::ifstream in_file(path, std::ios::binary);
     if (!in_file) {
-        fprintf(stderr, "impossible d'ouvrir %s\n", path.c_str());
-        exit(1); // TODO
+        throw std::runtime_error("Cannot open file.");
     }
 
     std::vector<std::uint8_t> source_bytes(std::filesystem::file_size(path));
@@ -182,6 +184,20 @@ void write_zoup_file(const std::string &in_path, const std::string &out_path) {
 void read_zoup_file(const std::string &in_path, const std::string &out_path) {
 
     std::vector<uint8_t> source_bytes = read_file(in_path);
+
+    // checkup header
+    std::uint8_t header[] = {'Z', 'O', 'U', 'P', VERSION};
+    if (std::size(header) > source_bytes.size() ||
+        !std::equal(std::begin(header), std::end(header),
+                    source_bytes.begin())) {
+        throw std::runtime_error("Header checkup failed.");
+    }
+
+    // checkup corruption
+    if ((source_bytes.size() - HEADER_SIZE) % 4 != 0) {
+        throw std::runtime_error("File seems corrupted.");
+    }
+
     std::vector<Triplet> trip_vec;
     std::size_t pos = HEADER_SIZE;
     while (pos < source_bytes.size()) {
@@ -219,14 +235,23 @@ int main(int argc, char *argv[]) {
 
     if (cmd == "-c") {
         // compress file
-        write_zoup_file(in_path, out_path);
-        return 0;
+        try {
+            write_zoup_file(in_path, out_path);
+        } catch (const std::exception &e) {
+            fprintf(stderr, "Error : %s\n", e.what());
+            return 1;
+        }
+
     }
 
     else if (cmd == "-d") {
         // decompress .zoup file
-        read_zoup_file(in_path, out_path);
-        return 0;
+        try {
+            read_zoup_file(in_path, out_path);
+        } catch (const std::exception &e) {
+            fprintf(stderr, "Error : %s\n", e.what());
+            return 1;
+        }
     }
 
     return 0;
