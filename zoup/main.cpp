@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-constexpr int SW_SIZE = 4096;
+constexpr int SW_SIZE = 4095;
 constexpr int MAX_MATCH_SIZE = SW_SIZE;
 
 class Triplet {
@@ -18,21 +18,38 @@ class Triplet {
     int len;
     int next_byte;
 
-    std::uint32_t pack() {
+    std::uint32_t pack() const {
         std::uint32_t p = (static_cast<std::uint32_t>(offset) << 20) |
                           (static_cast<std::uint32_t>(len) << 8) |
                           (static_cast<std::uint32_t>(next_byte));
         return p;
     }
 };
-
-Triplet unpack(std::uint32_t *p) {
+Triplet unpack(std::uint32_t p) {
     Triplet t;
-    t.offset = static_cast<int>((*p & 0xfff00000) >> 20);
-    t.len = static_cast<int>((*p & 0x000fff00) >> 8);
-    t.next_byte = static_cast<int>(*p & 0x000000ff);
+    t.offset = static_cast<int>((p & 0xfff00000) >> 20);
+    t.len = static_cast<int>((p & 0x000fff00) >> 8);
+    t.next_byte = static_cast<int>(p & 0x000000ff);
 
     return t;
+}
+
+void write_u32_be(std::vector<std::uint8_t> &out, std::uint32_t in) {
+
+    out.push_back(static_cast<std::uint8_t>((in >> 24) & 0xff));
+    out.push_back(static_cast<std::uint8_t>((in >> 16) & 0xff));
+    out.push_back(static_cast<std::uint8_t>((in >> 8) & 0xff));
+    out.push_back(static_cast<std::uint8_t>((in) & 0xff));
+}
+
+std::uint32_t read_u32_be(const std::vector<std::uint8_t> &in,
+                          std::size_t &pos) {
+    std::uint32_t out = static_cast<std::uint32_t>(in[pos + 0]) << 24 |
+                        static_cast<std::uint32_t>(in[pos + 1]) << 16 |
+                        static_cast<std::uint32_t>(in[pos + 2]) << 8 |
+                        static_cast<std::uint32_t>(in[pos + 3]);
+    pos += 4;
+    return out;
 }
 
 class LZ77 {
@@ -139,14 +156,18 @@ class LZ77 {
 
 int main(int argc, char *argv[]) {
 
-    Triplet t{5, 3, 0x61};
-    std::uint32_t v = t.pack();
-    printf("%08X\n", v);
+    std::size_t pos{0};
+    std::vector<uint8_t> filebuffer{0xE, 0x1, 0x3, 0x10};
+    std::uint32_t u32 = read_u32_be(filebuffer, pos);
 
-    Triplet t2;
-    t2 = unpack(&v);
-    printf("unpacked: %d, %d, 0x%x", t2.offset, t2.len, t2.next_byte);
+    printf("Read : %08X\n", u32);
+
+    write_u32_be(filebuffer, u32);
+    for (auto v : filebuffer) {
+        printf("%02X", v);
+    }
     // Get source from file
+    //
     //
     // if (argc < 2) {
     //     fprintf(stderr, "usage: %s <fichier>\n", argv[0]);
