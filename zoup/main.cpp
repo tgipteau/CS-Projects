@@ -51,6 +51,7 @@ std::uint32_t read_u32_be(const std::vector<std::uint8_t> &in,
                         static_cast<std::uint32_t>(in[pos + 1]) << 16 |
                         static_cast<std::uint32_t>(in[pos + 2]) << 8 |
                         static_cast<std::uint32_t>(in[pos + 3]);
+    pos += 4;
     return out;
 }
 
@@ -137,20 +138,36 @@ class LZ77 {
     }
 };
 
+std::vector<std::uint8_t> read_file(const std::string &path) {
+    std::ifstream in_file(path, std::ios::binary);
+    if (!in_file) {
+        fprintf(stderr, "impossible d'ouvrir %s\n", path.c_str());
+        exit(1); // TODO
+    }
+
+    std::vector<std::uint8_t> source_bytes(std::filesystem::file_size(path));
+    in_file.read(reinterpret_cast<char *>(source_bytes.data()),
+                 static_cast<std::streamsize>(source_bytes.size()));
+
+    return source_bytes;
+}
+
+void write_file(const std::string &path,
+                const std::vector<std::uint8_t> &buffer) {
+
+    std::ofstream out_file(path, std::ios::binary);
+    out_file.write(reinterpret_cast<const char *>(buffer.data()),
+                   static_cast<std::streamsize>(buffer.size()));
+}
+
 void write_zoup_file(const std::string &in_path, const std::string &out_path) {
+
+    // add header
     std::vector<std::uint8_t> out{'Z', 'O', 'U', 'P'};
     out.push_back(VERSION);
     // TODO add original size for checkup
 
-    std::ifstream in_file(in_path, std::ios::binary);
-    if (!in_file) {
-        fprintf(stderr, "impossible d'ouvrir %s\n", in_path.c_str());
-        exit(1);
-    }
-
-    std::vector<std::uint8_t> source_bytes(std::filesystem::file_size(in_path));
-    in_file.read(reinterpret_cast<char *>(source_bytes.data()),
-                 source_bytes.size());
+    std::vector<std::uint8_t> source_bytes = read_file(in_path);
 
     LZ77 lz(std::move(source_bytes));
     lz.encode();
@@ -159,26 +176,15 @@ void write_zoup_file(const std::string &in_path, const std::string &out_path) {
         write_u32_be(out, t.pack());
     }
 
-    std::ofstream out_file(out_path, std::ios::binary);
-    out_file.write(reinterpret_cast<const char *>(out.data()),
-                   static_cast<std::streamsize>(out.size()));
+    write_file(out_path, out);
 }
 
 void read_zoup_file(const std::string &in_path, const std::string &out_path) {
-    std::ifstream in_file(in_path, std::ios::binary);
-    if (!in_file) {
-        fprintf(stderr, "impossible d'ouvrir %s\n", in_path.c_str());
-        exit(1);
-    }
 
-    std::vector<std::uint8_t> source_bytes(std::filesystem::file_size(in_path));
-    in_file.read(reinterpret_cast<char *>(source_bytes.data()),
-                 static_cast<std::streamsize>(source_bytes.size()));
-
+    std::vector<uint8_t> source_bytes = read_file(in_path);
     std::vector<Triplet> trip_vec;
-
-    for (std::size_t pos = HEADER_SIZE; pos < source_bytes.size(); pos += 4) {
-        // TODO better iteration ? while pos < source_bytes.size() ?
+    std::size_t pos = HEADER_SIZE;
+    while (pos < source_bytes.size()) {
         trip_vec.push_back(unpack(read_u32_be(source_bytes, pos)));
     }
 
@@ -197,9 +203,7 @@ void read_zoup_file(const std::string &in_path, const std::string &out_path) {
         }
     }
 
-    std::ofstream out_file(out_path, std::ios::binary);
-    out_file.write(reinterpret_cast<const char *>(decoded_array.data()),
-                   static_cast<std::streamsize>(decoded_array.size()));
+    write_file(out_path, decoded_array);
 }
 
 int main(int argc, char *argv[]) {
@@ -210,8 +214,8 @@ int main(int argc, char *argv[]) {
     }
 
     std::string cmd = argv[1];
-    std::string in_path(std::move(argv[2]));
-    std::string out_path(std::move(argv[3]));
+    std::string in_path = argv[2];
+    std::string out_path = argv[3];
 
     if (cmd == "-c") {
         // compress file
