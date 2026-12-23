@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <ios>
@@ -9,6 +10,8 @@
 #include <utility>
 #include <vector>
 
+constexpr std::uint8_t VERSION = 1;
+constexpr std::size_t HEADER_SIZE = 5; // ZOUP + Version = 5 bytes
 constexpr int SW_SIZE = 4095;
 constexpr int MAX_MATCH_SIZE = SW_SIZE;
 
@@ -48,7 +51,6 @@ std::uint32_t read_u32_be(const std::vector<std::uint8_t> &in,
                         static_cast<std::uint32_t>(in[pos + 1]) << 16 |
                         static_cast<std::uint32_t>(in[pos + 2]) << 8 |
                         static_cast<std::uint32_t>(in[pos + 3]);
-    pos += 4;
     return out;
 }
 
@@ -56,9 +58,8 @@ class LZ77 {
   public:
     std::vector<std::uint8_t> source;
     std::vector<Triplet> encoding_triplets;
-    std::vector<std::uint8_t> decoded_array;
     int sw_idx = 0;
-    int size = 0;
+    int sw_size = 0;
     std::size_t cursor = 0;
     LZ77(std::vector<std::uint8_t> src) : source(std::move(src)) {}
 
@@ -66,14 +67,14 @@ class LZ77 {
     void step(int x) {
         cursor += x;
         sw_idx = std::max(0, (int)cursor - SW_SIZE);
-        size = cursor - sw_idx;
+        sw_size = cursor - sw_idx;
     }
 
     // return indexes of matching target bytes
     std::vector<int> multi_idx(std::uint8_t target_byte) {
         std::vector<int> indexes;
 
-        for (int i = sw_idx; i < sw_idx + size; ++i) {
+        for (int i = sw_idx; i < sw_idx + sw_size; ++i) {
             if (target_byte == source[i]) {
                 indexes.push_back(i);
             }
@@ -134,69 +135,95 @@ class LZ77 {
 
         return 0;
     }
-
-    int decode() {
-
-        for (auto triplet : encoding_triplets) {
-            if (triplet.offset == 0 && triplet.len == 0) {
-                decoded_array.push_back(triplet.next_byte);
-            } else {
-                int tmp_len = triplet.len;
-                while (tmp_len > 0) {
-                    decoded_array.push_back(
-                        decoded_array[decoded_array.size() - triplet.offset]);
-                    --tmp_len;
-                }
-                decoded_array.push_back(triplet.next_byte);
-            }
-        }
-        return 0;
-    }
 };
+
+void write_zoup_file(const std::string &in_path, const std::string &out_path) {
+    std::vector<std::uint8_t> out{'Z', 'O', 'U', 'P'};
+    out.push_back(VERSION);
+    // TODO add original size for checkup
+
+    std::ifstream in_file(in_path, std::ios::binary);
+    if (!in_file) {
+        fprintf(stderr, "impossible d'ouvrir %s\n", in_path.c_str());
+        exit(1);
+    }
+
+    std::vector<std::uint8_t> source_bytes(std::filesystem::file_size(in_path));
+    in_file.read(reinterpret_cast<char *>(source_bytes.data()),
+                 source_bytes.size());
+
+    LZ77 lz(std::move(source_bytes));
+    lz.encode();
+
+    for (auto t : lz.encoding_triplets) {
+        write_u32_be(out, t.pack());
+    }
+
+    std::ofstream out_file(out_path, std::ios::binary);
+    out_file.write(reinterpret_cast<const char *>(out.data()),
+                   static_cast<std::streamsize>(out.size()));
+}
+
+void read_zoup_file(const std::string &in_path, const std::string &out_path) {
+    std::ifstream in_file(in_path, std::ios::binary);
+    if (!in_file) {
+        fprintf(stderr, "impossible d'ouvrir %s\n", in_path.c_str());
+        exit(1);
+    }
+
+    std::vector<std::uint8_t> source_bytes(std::filesystem::file_size(in_path));
+    in_file.read(reinterpret_cast<char *>(source_bytes.data()),
+                 static_cast<std::streamsize>(source_bytes.size()));
+
+    std::vector<Triplet> trip_vec;
+
+    for (std::size_t pos = HEADER_SIZE; pos < source_bytes.size(); pos += 4) {
+        // TODO better iteration ? while pos < source_bytes.size() ?
+        trip_vec.push_back(unpack(read_u32_be(source_bytes, pos)));
+    }
+
+    std::vector<std::uint8_t> decoded_array;
+    for (auto t : trip_vec) {
+        if (t.offset == 0 && t.len == 0) {
+            decoded_array.push_back(t.next_byte);
+        } else {
+            int tmp_len = t.len;
+            while (tmp_len > 0) {
+                decoded_array.push_back(
+                    decoded_array[decoded_array.size() - t.offset]);
+                --tmp_len;
+            }
+            decoded_array.push_back(t.next_byte);
+        }
+    }
+
+    std::ofstream out_file(out_path, std::ios::binary);
+    out_file.write(reinterpret_cast<const char *>(decoded_array.data()),
+                   static_cast<std::streamsize>(decoded_array.size()));
+}
 
 int main(int argc, char *argv[]) {
 
-    std::size_t pos{0};
-    std::vector<uint8_t> filebuffer{0xE, 0x1, 0x3, 0x10};
-    std::uint32_t u32 = read_u32_be(filebuffer, pos);
-
-    printf("Read : %08X\n", u32);
-
-    write_u32_be(filebuffer, u32);
-    for (auto v : filebuffer) {
-        printf("%02X", v);
+    if (argc < 4) {
+        fprintf(stderr, "usage: %s <-c | -d> in_path out_path\n", argv[0]);
+        return 1;
     }
-    // Get source from file
-    //
-    //
-    // if (argc < 2) {
-    //     fprintf(stderr, "usage: %s <fichier>\n", argv[0]);
-    //     return 1;
-    // }
-    // std::string path = argv[1];
-    //
-    // std::ifstream file(path, std::ios::binary);
-    // if (!file) {
-    //     fprintf(stderr, "impossible d'ouvrir %s\n", path.c_str());
-    //     return 1;
-    // }
-    //
-    // std::vector<std::uint8_t> source_bytes(std::filesystem::file_size(path));
-    // file.read(reinterpret_cast<char *>(source_bytes.data()),
-    //           source_bytes.size());
 
-    // LZ77 lz(std::move(source_bytes));
-    // lz.encode();
-    // lz.decode();
-    //
-    // if (lz.source != lz.decoded_array) {
-    //     printf("error\n");
-    //     return (1);
-    // }
-    //
-    // printf("Clean encode to decode.\n");
-    //
-    //
+    std::string cmd = argv[1];
+    std::string in_path(std::move(argv[2]));
+    std::string out_path(std::move(argv[3]));
+
+    if (cmd == "-c") {
+        // compress file
+        write_zoup_file(in_path, out_path);
+        return 0;
+    }
+
+    else if (cmd == "-d") {
+        // decompress .zoup file
+        read_zoup_file(in_path, out_path);
+        return 0;
+    }
 
     return 0;
 }
